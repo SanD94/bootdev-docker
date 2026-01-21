@@ -1,4 +1,4 @@
 # 4 space indentation
-[*.go]
+[*.go, *.py]
 indent_style = space
 indent_size = 4

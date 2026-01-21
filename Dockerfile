@@ -1,6 +1,6 @@
 FROM debian:stable-slim
 # COPY source destination
-COPY bootdev-go-docker /bin/goserver
+COPY bootdev-docker /bin/goserver
 
 CMD ["/bin/goserver"]
 

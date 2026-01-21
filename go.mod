@@ -1,3 +1,3 @@
-module github.com/sand94/bootdev-go-docker
+module github.com/sand94/bootdev-docker
 
 go 1.25.6
