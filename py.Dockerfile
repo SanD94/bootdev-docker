@@ -1,44 +1,38 @@
-FROM debian:stable-slim
+# --- STAGE 1: THE BUILDER ---
+FROM debian:stable-slim AS builder
 
 # Set environment variables for non-interactive installs
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHON_VERSION=3.13.1
 
-# 1. Install build dependencies
-# We need these to compile Python's C source code
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    libssl-dev \
-    zlib1g-dev \
-    libncurses5-dev \
-    libreadline-dev \
-    libsqlite3-dev \
-    libgdbm-dev \
-    libdb5.3-dev \
-    libbz2-dev \
-    libexpat1-dev \
-    liblzma-dev \
-    libffi-dev \
-    wget \
-    ca-certificates \
+    build-essential libssl-dev zlib1g-dev libffi-dev wget ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-# 2. Download and Compile Python
 WORKDIR /tmp
-RUN wget https://www.python.org/ftp/python/${PYTHON_VERSION}/Python-${PYTHON_VERSION}.tgz \
+RUN wget https://www.python.org/ftp/python/3.13.1/Python-3.13.1.tgz \
     && tar -xf Python-${PYTHON_VERSION}.tgz \
     && cd Python-${PYTHON_VERSION} \
-    && ./configure --enable-optimizations --with-lto \
+    && ./configure --prefix=/opt/python3.13 --enable-optimizations \
     && make -j$(nproc) \
-    && make altinstall \
-    && cd / \
-    && rm -rf /tmp/Python-${PYTHON_VERSION}*
+    && make altinstall
 
-# 3. Setup Symlinks and PIP
-# 'make altinstall' prevents overwriting the default system python binary
+# --- STAGE 2: THE FINAL RUNTIME ---
+FROM debian:stable-slim
 
-RUN ln -s /usr/local/bin/python3.13 /usr/bin/python3 \
-    && ln -s /usr/local/bin/pip3.13 /usr/bin/pip
+# Copy ONLY the compiled Python folder from the builder stage
+COPY --from=builder /opt/python3.13 /opt/python3.13
+
+# Setup the PATH so the system finds our new Python
+ENV PATH="/opt/python3.13/bin:$PATH"
+
+# Install only the bare minimum runtime libraries (no compilers!)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libssl3 \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && ln -s /opt/python3.13/bin/python3.13 /usr/local/bin/python
+
 
 
 COPY main.py main.py
